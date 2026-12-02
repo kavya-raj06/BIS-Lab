@@ -1,0 +1,109 @@
+import random
+import math
+
+# Generate synthetic dataset
+def generate_blobs(n_samples=100, centers=3, n_features=2, seed=42):
+    random.seed(seed)
+    true_centers = [
+        [random.uniform(-10, 10) for _ in range(n_features)]
+        for _ in range(centers)
+    ]
+    X = []
+    for i in range(n_samples):
+        center = true_centers[i % centers]
+        point = [c + random.gauss(0, 1.5) for c in center]
+        X.append(point)
+    return X
+
+X = generate_blobs(n_samples=100, centers=3, n_features=2, seed=42)
+
+num_wolves = 10
+iterations = 50
+k = 3
+n_features = len(X[0])
+
+# Find dataset min and max across all features
+min_val = min(min(point) for point in X)
+max_val = max(max(point) for point in X)
+
+# Helper: Squared Euclidean distance between two points
+def sq_dist(p1, p2):
+    return sum((a - b) ** 2 for a, b in zip(p1, p2))
+
+# Helper: Assign each point to nearest centroid 
+def get_labels(data, centroids):
+    labels = []
+    for point in data:
+        distances = [sq_dist(point, c) for c in centroids]
+        labels.append(distances.index(min(distances)))
+    return labels
+
+# Fitness function 
+def fitness(centroids):
+    labels = get_labels(X, centroids)
+    total_sse = 0.0
+    for point, label in zip(X, labels):
+        total_sse += sq_dist(point, centroids[label])
+    return total_sse
+
+wolves = [
+    [
+        [random.uniform(min_val, max_val) for _ in range(n_features)]
+        for _ in range(k)
+    ]
+    for _ in range(num_wolves)
+]
+
+# 2. GWO Optimization Loop
+for t in range(iterations):
+    # Sort
+    wolves.sort(key=fitness)
+
+    # Deep copy Alpha, Beta, and Delta positions
+    alpha = [row[:] for row in wolves[0]]
+    beta = [row[:] for row in wolves[1]]
+    delta = [row[:] for row in wolves[2]]
+
+    a = 2.0 - 2.0 * t / iterations
+    new_wolves = []
+
+    for wolf in wolves:
+        new_position = [[0.0] * n_features for _ in range(k)]
+
+        for i in range(k):
+            for j in range(n_features):
+                r1, r2 = random.random(), random.random()
+                A1 = 2 * a * r1 - a
+                C1 = 2 * r2
+
+                r1, r2 = random.random(), random.random()
+                A2 = 2 * a * r1 - a
+                C2 = 2 * r2
+
+                r1, r2 = random.random(), random.random()
+                A3 = 2 * a * r1 - a
+                C3 = 2 * r2
+
+                D1 = abs(C1 * alpha[i][j] - wolf[i][j])
+                D2 = abs(C2 * beta[i][j] - wolf[i][j])
+                D3 = abs(C3 * delta[i][j] - wolf[i][j])
+
+                X1 = alpha[i][j] - A1 * D1
+                X2 = beta[i][j] - A2 * D2
+                X3 = delta[i][j] - A3 * D3
+
+                val = (X1 + X2 + X3) / 3.0
+                new_position[i][j] = max(min_val, min(max_val, val))
+
+        new_wolves.append(new_position)
+
+    wolves = new_wolves
+
+# Best centroids found by GWO
+best = min(wolves, key=fitness)
+
+print("Optimal Cluster Centroids:")
+for idx, c in enumerate(final_centroids):
+    print(f"Cluster {idx}: {[round(val, 4) for val in c]}")
+
+print(f"\nBest Fitness: {fitness(final_centroids):.4f}")

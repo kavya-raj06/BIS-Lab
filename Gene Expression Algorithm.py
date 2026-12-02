@@ -1,104 +1,88 @@
+
 import random
 
-# Objective function
-def f(x):
-    return -x*x + 4*x + 1
+# 1. Define objective function
+def objective(x, y):
+    return x**2 + y**2
 
-# Gene expression: binary chromosome to decimal x
-def express(chromosome):
-    decimal = int("".join(map(str, chromosome)), 2)
-    return (decimal / 31) * 4
+# 2. Initialize parameters
+population_size = 10
+num_genes = 2
+gene_length = 8
+mutation_rate = 0.01
+crossover_rate = 0.8
+generations = 100
 
-# Fitness evaluation
+# 3. Initialize population
+population = [
+    [[random.randint(0, 1) for _ in range(gene_length)]
+     for _ in range(num_genes)]
+    for _ in range(population_size)
+]
+
+# 4. Gene expression: Binary to decimal
+def express(gene):
+    decimal = int("".join(map(str, gene)), 2)
+    return -10 + (decimal / 255) * 20
+
+# Calculate fitness
 def fitness(chromosome):
-    x = express(chromosome)
-    return f(x)
+    x = express(chromosome[0])
+    y = express(chromosome[1])
+    return objective(x, y)
 
-# Initialize population
-def create_population(size):
-    return [[random.randint(0, 1) for _ in range(5)]
-            for _ in range(size)]
-
-# Selection
+# 5. Selection (Tournament Selection)
 def selection(population):
-    return random.choices(
-        population,
-        weights=[fitness(c) for c in population],
-        k=1
-    )[0][:]
+    a, b = random.sample(population, 2)
+    return a if fitness(a) < fitness(b) else b
 
-# Crossover
+# 6. Crossover
 def crossover(p1, p2):
-    point = random.randint(1, 4)
-    c1 = p1[:point] + p2[point:]
-    c2 = p2[:point] + p1[point:]
-    return c1, c2
+    child1, child2 = [], []
 
-# Mutation
-def mutation(chromosome, rate):
-    for i in range(len(chromosome)):
-        if random.random() < rate:
-            chromosome[i] = 1 - chromosome[i]
-    return chromosome
+    for g in range(num_genes):
+        if random.random() < crossover_rate:
+            point = random.randint(1, gene_length - 1)
 
-# Gene Expression Algorithm
-def GEA():
-    random.seed(42)
+            c1 = p1[g][:point] + p2[g][point:]
+            c2 = p2[g][:point] + p1[g][point:]
+        else:
+            c1, c2 = p1[g][:], p2[g][:]
 
-    population_size = 10
-    crossover_rate = 0.8
-    mutation_rate = 0.1
-    generations = 50
+        child1.append(c1)
+        child2.append(c2)
 
-    population = create_population(population_size)
-    best = None
+    return child1, child2
 
-    for gen in range(generations):
+# 7. Mutation
+def mutation(child):
+    for gene in child:
+        for i in range(gene_length):
+            if random.random() < mutation_rate:
+                gene[i] = 1 - gene[i]
+    return child
 
-        population.sort(key=fitness, reverse=True)
+# 8-9. Evolution over generations
+for gen in range(generations):
+    new_population = []
 
-        # Track best chromosome
-        if best is None or fitness(population[0]) > fitness(best):
-            best = population[0][:]
+    while len(new_population) < population_size:
+        p1 = selection(population)
+        p2 = selection(population)
 
-        # Preserve best chromosome (elitism)
-        new_population = [population[0][:]]
+        c1, c2 = crossover(p1, p2)
 
-        while len(new_population) < population_size:
+        new_population.append(mutation(c1))
+        if len(new_population) < population_size:
+            new_population.append(mutation(c2))
 
-            # Selection
-            p1 = selection(population)
-            p2 = selection(population)
+    population = new_population
 
-            # Crossover
-            if random.random() < crossover_rate:
-                c1, c2 = crossover(p1, p2)
-            else:
-                c1, c2 = p1[:], p2[:]
+# 10. Output best solution
+best = min(population, key=fitness)
 
-            # Mutation
-            c1 = mutation(c1, mutation_rate)
-            c2 = mutation(c2, mutation_rate)
+x = express(best[0])
+y = express(best[1])
 
-            new_population.append(c1)
-
-            if len(new_population) < population_size:
-                new_population.append(c2)
-
-        population = new_population
-
-    # Final best solution
-    population.sort(key=fitness, reverse=True)
-
-    if fitness(population[0]) > fitness(best):
-        best = population[0][:]
-
-    # Gene expression
-    x = express(best)
-
-    print("Best chromosome:", best)
-    print("Best x:", round(x, 4))
-    print("Maximum fitness:", round(fitness(best), 4))
-
-
-GEA()
+print("Best Solution:", x, y)
+print("Best Fitness:", fitness(best))
